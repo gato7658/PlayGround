@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#111326"><title>Kenzi e a Rua dos Bigodes</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+:root{color-scheme:dark;font-family:'Press Start 2P',monospace;background:#101224;color:#f7f0db}*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;padding:18px;background:radial-gradient(ellipse at 50% 20%,#252746 0,#14172c 44%,#0c0e1c 100%);overflow:hidden}.shell{width:min(100%,1020px);position:relative}.topline{display:flex;align-items:center;justify-content:space-between;margin:0 3px 12px;color:#8e94b7;font-size:9px;letter-spacing:1px}.brand{display:flex;align-items:center;gap:9px}.brand b{color:#f4c765}.pixel-dot{width:9px;height:9px;background:#f4c765;box-shadow:9px 0 #f4c765,0 9px #f4c765,9px 9px #f4c765}.volume{font:inherit;color:#bac0db;background:#20233b;border:1px solid #4c5072;padding:9px 11px;cursor:pointer}.frame{padding:8px;background:#17192c;border:2px solid #5a5c7e;box-shadow:0 0 0 3px #0a0b17,0 20px 60px #070812aa;position:relative}.screen{display:block;width:100%;height:auto;aspect-ratio:960/540;background:#17182b;image-rendering:pixelated;touch-action:none}.footer{display:flex;justify-content:space-between;gap:12px;padding:13px 2px 0;color:#757b9b;font-size:8px}.footer span:last-child{color:#e6bc65}.mobile-hint{display:none}
+@media(max-width:600px){body{padding:10px}.topline{font-size:7px;margin-bottom:8px}.brand{gap:6px}.volume{font-size:7px;padding:7px}.frame{padding:4px}.footer{font-size:6px;padding-top:9px}.desktop-hint{display:none}.mobile-hint{display:inline}}
+</style></head>
+<body><main class="shell"><div class="topline"><div class="brand"><i class="pixel-dot"></i><span>ARQUIVO <b>Nº 08</b> · BAIRRO DO LUAR</span></div><button id="sound" class="volume" aria-label="Alternar sons">♪ SOM: LIGADO</button></div><div class="frame"><canvas id="game" class="screen" width="960" height="540" aria-label="Jogo Kenzi e a Rua dos Bigodes"></canvas></div><div class="footer"><span class="desktop-hint">SETAS / WASD · Z CONFIRMAR · X VOLTAR</span><span class="mobile-hint">TOQUE NOS BOTÕES PARA JOGAR</span><span>UMA AVENTURA DE PATAS &amp; CORAGEM</span></div></main>
+<script>
+(()=>{'use strict';
+const canvas=document.querySelector('#game'),ctx=canvas.getContext('2d'),W=960,H=540;
+ctx.imageSmoothingEnabled=false;
+const C={ink:'#111326',panel:'#17192d',line:'#f2efdf',dim:'#868aa9',gold:'#f5c965',red:'#fa6c79',mint:'#8ee0bd',blue:'#7c9cf7',white:'#fff8e8'};
+let scene='title',turn='player',menu=0,sub=0,dialogue=[],dialogIndex=0,enemyHp=30,hp=24,maxHp=24,heals=2,mercy=0,enemyX=0,enemyY=0,shots=[],heart={x:480,y:382},keys={},frames=0,attackMeter=0,attackDir=1,turnTimer=0,invuln=0,toast='',toastTimer=0,sound=true,ending='';
+const options=['LUTAR','AGIR','ITEM','PIEDADE'];
+function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
+function outline(x,y,w,h,c=C.line,l=3){ctx.strokeStyle=c;ctx.lineWidth=l;ctx.strokeRect(Math.round(x)+l/2,Math.round(y)+l/2,Math.round(w)-l,Math.round(h)-l)}
+function text(s,x,y,size=14,color=C.white,align='left'){ctx.font=`${size}px 'Press Start 2P',monospace`;ctx.textAlign=align;ctx.textBaseline='top';ctx.fillStyle=color;ctx.fillText(s,x,y)}
+function wrap(s,x,y,max,size=12,color=C.white,lh=23){ctx.font=`${size}px 'Press Start 2P',monospace`;let words=s.split(' '),line='',yy=y;for(const word of words){let t=line?line+' '+word:word;if(ctx.measureText(t).width>max&&line){text(line,x,yy,size,color);line=word;yy+=lh}else line=t}if(line)text(line,x,yy,size,color);return yy+lh}
+function cat(x,y,scale=1,pose='sit',hero=false){ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);let fur=hero?'#242638':'#c68164',light=hero?'#f1eee1':'#f2d2a2',shadow=hero?'#10121e':'#895348';
+// tail
+rect(-25,17,9,7,fur);rect(-31,10,8,8,fur);rect(-30,5,8,7,fur);rect(-25,2,7,6,fur);
+// body + paws
+rect(-18,8,37,27,fur);rect(-15,30,13,8,light);rect(5,30,13,8,light);rect(-18,34,17,5,fur);rect(5,34,17,5,fur);
+// head ears
+rect(-21,-22,42,34,fur);rect(-21,-29,11,13,fur);rect(10,-29,11,13,fur);rect(-18,-23,36,25,light);rect(-18,-24,36,13,fur);rect(-15,-19,7,9,light);rect(8,-19,7,9,light);
+// mask eye patches
+if(hero){rect(-14,-15,12,11,shadow);rect(4,-15,12,11,shadow);rect(-12,-14,7,6,C.gold);rect(6,-14,7,6,C.gold);rect(-10,-13,3,5,'#171526');rect(8,-13,3,5,'#171526');rect(-3,-6,6,4,'#d88b93');rect(-1,-2,2,5,shadow);rect(-6,3,5,2,shadow);rect(1,3,5,2,shadow); // heart patch on leg
+rect(8,29,4,3,'#e87989');rect(6,32,8,4,'#e87989');rect(8,36,4,3,'#e87989');}
+else{rect(-13,-14,8,7,'#ffdfa0');rect(6,-14,8,7,'#ffdfa0');rect(-10,-13,3,5,'#27233b');rect(9,-13,3,5,'#27233b');rect(-3,-5,6,4,'#bd7274');rect(-1,-1,2,5,shadow);rect(-6,5,5,2,shadow);rect(1,5,5,2,shadow);}
+// whiskers
+rect(-27,0,9,2,light);rect(-25,5,7,2,light);rect(18,0,9,2,light);rect(18,5,7,2,light);
+if(hero){rect(6,23,11,3,'#d7d4cc');rect(6,26,11,3,'#e87989');rect(7,29,9,3,'#e87989');rect(9,32,5,3,'#e87989')}
+ctx.restore()}
+function bg(){rect(0,0,W,H,'#17182a'); // dusk gradient skyline
+for(let i=0;i<17;i++){let x=i*61-8,h=70+(i*37%95);rect(x,160-h,48,h+160,'#21233d');rect(x+8,180-h,3,3,'#f1c879');rect(x+25,192-h,3,3,'#858ab8')}
+rect(0,205,W,4,'#f0b96b');rect(0,211,W,2,'#dd8583');rect(0,214,W,326,'#222238'); // roof
+rect(0,298,W,8,'#34344f');rect(0,306,W,6,'#111326');
+// distant chimneys & water tank
+rect(105,245,52,57,'#34344f');rect(118,231,22,14,'#34344f');rect(773,242,72,60,'#34344f');rect(785,230,9,14,'#34344f');
+// stars
+for(let i=0;i<45;i++){let x=(i*197+31)%W,y=(i*83+19)%185;rect(x,y,2,2,i%4?'#777b9e':'#f6d28e')}
+}
+function drawIntro(){bg();rect(0,0,W,540,'#111326aa');text('UM ENCONTRO',480,91,14,C.gold,'center');text('NA RUA DO LUAR',480,117,14,C.gold,'center');cat(480,270,2.15,'sit',true);text('KENZI',480,354,13,C.white,'center');rect(255,393,450,91,'#17192d');outline(255,393,450,91,'#f3efdf',3);wrap('Uma noite tranquila. Um miado desconfiado. E um novelo no lugar errado.',278,413,404,11,'#eeeada',23);text('APERTE Z OU TOQUE PARA COMEÇAR',480,500,9,C.gold,'center');}
+function drawBattlefield(){bg(); // moon
+rect(806,48,65,65,'#f4d79b');rect(824,36,65,65,'#17182a');
+// lit windows
+for(let i=0;i<18;i++){let x=i*55+18,y=130+(i*31%70);rect(x,y,4,7,'#f1c879')}
+// duel platform
+rect(150,255,660,150,'#292a43');rect(150,255,660,4,'#74728d');rect(0,405,W,135,'#121426');rect(140,405,680,4,'#565774');
+cat(330,337,2.2,'sit',true);cat(654,331,2.1,'sit',false);
+// nameplates
+rect(220,208,220,34,'#16182b');outline(220,208,220,34,'#777b99',2);text('KENZI',330,218,11,C.white,'center');
+rect(540,208,220,34,'#16182b');outline(540,208,220,34,mercy>=2?C.gold:'#777b99',2);text('MINGAU',650,218,11,mercy>=2?C.gold:C.white,'center');
+// small atmospheric details
+text('✦',171,276,15,C.gold);text('✦',765,306,12,'#8b8eba');
+}
+function drawStats(){rect(42,39,250,60,'#141629dd');text('KENZI',57,50,11,C.white);text(`LV 1   HP`,57,75,8,'#b7bad0');rect(145,76,105,10,'#443143');rect(145,76,Math.max(0,105*hp/maxHp),10,hp<8?C.red:C.mint);text(`${hp}/${maxHp}`,262,73,8,C.white,'right');text(`♥ ${heals}`,57,88,7,C.gold)}
+function drawActionPanel(){rect(48,431,864,91,'#121426');outline(48,431,864,91,C.line,3);let x=[155,365,575,785];options.forEach((o,i)=>{let active=menu===i&&!dialogue.length;let color=i===3&&mercy>=2?C.gold:(active?C.gold:C.white);text(o,x[i],460,11,color,'center');if(active)text('▶',x[i]-68,457,11,C.gold,'center');if(i===3&&mercy>=2)text('♥',x[i]+60,458,10,C.gold,'center')});text('Z  OK',73,496,7,'#888da9');text('X  VOLTAR',811,496,7,'#888da9','right')}
+function drawDialogue(){rect(50,427,860,96,'#121426');outline(50,427,860,96,C.line,3);let speaker=turn==='enemy'?'MINGAU':'KENZI';text(speaker,74,442,9,turn==='enemy'?'#edb896':C.gold);wrap(dialogue[dialogIndex]||'',74,466,805,10,C.white,19);if(dialogIndex<dialogue.length-1)text('▼',878,495,8,C.gold,'right');else if(turn==='player')text('Z  CONTINUAR',876,495,7,'#8e92ad','right')}
+function drawSubmenu(){rect(50,427,860,96,'#121426');outline(50,427,860,96,C.line,3);const opts=subOptions();opts.forEach((o,i)=>{let x=80+(i%2)*410,y=446+Math.floor(i/2)*31;text(`${sub===i?'▶':' '} ${o}`,x,y,9,sub===i?C.gold:C.white)});text('X VOLTAR',875,500,7,'#8e92ad','right')}
+function subOptions(){if(menu===1)return ['CHECAR','ELOGIAR','OFERECER NOVELO'];if(menu===2)return ['BISCOITO DE PEIXE','POÇÃO DE LEITE'];if(menu===3)return ['POUPAR MINGAU'];return []}
+function heartDraw(x,y){text('♥',x,y,20,invuln>0&&frames%8<4?'#fff':'#fa526d','center')}
+function drawEnemyTurn(){// little arena
+rect(278,268,404,151,'#111326');outline(278,268,404,151,C.line,3);text('DESVIE DOS MIADOS!',480,282,8,'#9da3c2','center');shots.forEach(s=>{if(s.type==='yarn'){rect(s.x-5,s.y-5,10,10,C.gold);rect(s.x-2,s.y-2,4,4,'#b26d82')}else{text('✦',s.x,s.y,12,C.red,'center')}});heartDraw(heart.x,heart.y);text('SETAS / WASD PARA MOVER',480,401,7,'#8a8eab','center');}
+function drawAttack(){rect(166,295,628,105,'#111326');outline(166,295,628,105,C.line,3);text('ENCONTRE O PONTO CERTO!',480,305,8,C.gold,'center');rect(225,350,510,16,'#35374e');rect(465,344,39,28,'#a1d7a7');rect(attackMeter-3,343,6,30,C.gold);text('Z  ATACAR',480,377,7,'#999eb6','center')}
+function drawEnding(){bg();rect(0,0,W,H,'#101224cc');cat(480,230,2.3,'sit',true);text(ending==='peace'?'NOITE EM PAZ':'FIM DE JOGO',480,340,18,ending==='peace'?C.gold:C.red,'center');wrap(ending==='peace'?'Mingau levou o novelo. Kenzi ganhou um amigo — e a rua, uma boa história.':'Até os gatos mais valentes precisam de uma pausa. Tente de novo!',250,387,460,10,C.white,22);text('Z  JOGAR DE NOVO',480,477,9,C.gold,'center')}
+function render(){frames++;ctx.clearRect(0,0,W,H);if(scene==='title'){drawIntro();return}if(scene==='ending'){drawEnding();return}drawBattlefield();drawStats();if(turn==='enemy'&&!dialogue.length)drawEnemyTurn();else if(turn==='attack'&&!dialogue.length)drawAttack();else if(dialogue.length)drawDialogue();else if(scene==='submenu')drawSubmenu();else drawActionPanel();if(toastTimer>0){rect(330,118,300,30,'#111326');outline(330,118,300,30,C.gold,2);text(toast,480,127,8,C.gold,'center');toastTimer--}if(invuln>0)invuln--;requestAnimationFrame(render)}
+function say(lines,after){dialogue=Array.isArray(lines)?lines:[lines];dialogIndex=0;afterDialogue=after||null}
+let afterDialogue=null;
+function advanceDialogue(){if(dialogIndex<dialogue.length-1){dialogIndex++;return}dialogue=[];if(afterDialogue){let f=afterDialogue;afterDialogue=null;f()}}
+function start(){scene='battle';turn='player';say(['Um novelo dourado rola até a sarjeta.','MINGAU: Ei! Esse novelo é meu! ...Acho.'])}
+function reset(){scene='battle';turn='player';menu=0;sub=0;enemyHp=30;hp=24;heals=2;mercy=0;shots=[];ending='';start()}
+function enemyAct(){scene='battle';turn='enemy';turnTimer=0;shots=[];heart={x:480,y:365};let count=4+Math.floor(Math.random()*3);for(let i=0;i<count;i++){shots.push({x:315+i*(350/Math.max(1,count-1)),y:274,type:i%2?'yarn':'spark',speed:1.7+Math.random()*1.15,phase:i*.65})}}
+function finishEnemyTurn(){shots=[];turn='player';menu=0;say(hp<=0?'Kenzi caiu na almofada. Que tal tentar outra vez?':'MINGAU: Ufa... minhas patas ainda estão tremendo.',()=>{turn='player';if(hp<=0){ending='lose';scene='ending'}})}
+function useAct(){scene='battle';if(sub===0){say(['MINGAU — gato de telhado, nível de coragem: em construção.','Ele não quer brigar; só está com medo de perder seu novelo.'],()=>{mercy=Math.max(mercy,1);menu=0;turn='player';enemyAct()})}else if(sub===1){mercy=Math.min(2,mercy+1);say(['Kenzi elogia o bigode dramático de Mingau.','MINGAU: Você acha? Eu treinei no espelho da janela!'],()=>{menu=0;turn='player';if(mercy>=2)toast='MINGAU ESTÁ PRONTO PARA SER POUPADO';enemyAct()})}else{mercy=Math.min(2,mercy+1);say(['Kenzi oferece um novelo macio.','MINGAU: Para mim?! Amigos dividem os melhores novelos.'],()=>{menu=0;turn='player';if(mercy>=2)toast='MINGAU ESTÁ PRONTO PARA SER POUPADO';enemyAct()})}}
+function choose(){if(scene==='title'){start();return}if(scene==='ending'){reset();return}if(dialogue.length){advanceDialogue();return}if(turn==='enemy'||turn==='attack')return;if(scene==='submenu'){let opts=subOptions();if(menu===1){useAct();return}if(menu===2){if(heals<=0){toast='MOCHILA VAZIA';toastTimer=90;return}heals--;hp=Math.min(maxHp,hp+10);say(['Kenzi come um biscoito de peixe.','HP restaurado!'],()=>enemyAct());return}if(menu===3){if(mercy<2){toast='MINGAU AINDA NÃO SE SENTE À VONTADE';toastTimer=100;return}ending='peace';scene='ending';return}}
+if(menu===0){turn='attack';attackMeter=205;attackDir=1}
+else if(menu===1){scene='submenu';sub=0}
+else if(menu===2){scene='submenu';sub=0}
+else if(menu===3){if(mercy>=2){ending='peace';scene='ending'}else{toast='TENTE AGIR PARA ACALMAR MINGAU';toastTimer=100;enemyAct()}}
+}
+function back(){if(dialogue.length){advanceDialogue();return}if(scene==='submenu'){scene='battle';menu=menu;return}if(turn==='attack'){turn='player';return}}
+function confirmAttack(){if(turn!=='attack'||dialogue.length)return;let dist=Math.abs(attackMeter-485),damage=dist<15?10:dist<45?7:dist<90?4:2;enemyHp-=damage;turn='player';scene='battle';if(enemyHp<=0){say(['Kenzi dá uma patada certeira no novelo.','MINGAU: Tudo bem, tudo bem! Eu desisto!'],()=>{ending='peace';scene='ending'});return}say([damage>=8?'Patada perfeita!':'Uma patada certeira!'],()=>enemyAct());}
+function keydown(e){let k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys[k]=true;if(k==='z'||k==='enter'||k===' '){if(turn==='attack')confirmAttack();else choose()}if(k==='x'||k==='escape'||k==='backspace')back();if(!dialogue.length&&turn==='player'&&scene==='battle'){if(k==='arrowleft'||k==='a')menu=(menu+3)%4;if(k==='arrowright'||k==='d')menu=(menu+1)%4}if(scene==='submenu'&&!dialogue.length){const count=subOptions().length;if(k==='arrowleft'||k==='a')sub=(sub+count-1)%count;if(k==='arrowright'||k==='d')sub=(sub+1)%count;if(k==='arrowup'||k==='w')sub=(sub+count-2+count)%count;if(k==='arrowdown'||k==='s')sub=(sub+2)%count}}
+function keyup(e){keys[e.key.toLowerCase()]=false}
+window.addEventListener('keydown',keydown);window.addEventListener('keyup',keyup);
+function update(){if(turn==='attack'&&!dialogue.length){attackMeter+=attackDir*8;if(attackMeter>730||attackMeter<230)attackDir*=-1}
+if(turn==='enemy'&&!dialogue.length){turnTimer++;let speed=3.8;let dx=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0),dy=(keys.arrowdown||keys.s?1:0)-(keys.arrowup||keys.w?1:0);heart.x=Math.max(294,Math.min(662,heart.x+dx*speed));heart.y=Math.max(286,Math.min(400,heart.y+dy*speed));shots.forEach(s=>{s.y+=s.speed;s.x+=Math.sin(frames/20+s.phase)*1.15;if(Math.abs(s.x-heart.x)<14&&Math.abs(s.y-heart.y)<15&&invuln<=0){hp=Math.max(0,hp-2);invuln=45;s.y=440}});shots=shots.filter(s=>s.y<420);if(turnTimer>300||shots.length===0&&turnTimer>115){if(hp<=0){ending='lose';scene='ending'}else finishEnemyTurn()}}
+requestAnimationFrame(update)}
+function hitMenu(e){const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height;if(scene==='title'||scene==='ending'){choose();return}if(dialogue.length){choose();return}if(turn==='attack'){confirmAttack();return}if(scene==='submenu'){if(y<490){sub=x>480?1:0;if(y>478)sub+=2;choose()}return}if(y>425){let col=Math.max(0,Math.min(3,Math.floor((x-48)/216)));menu=col;choose()}else if(turn==='enemy'){heart.x=x;heart.y=y}}
+canvas.addEventListener('pointerdown',hitMenu);
+document.querySelector('#sound').addEventListener('click',e=>{sound=!sound;e.currentTarget.textContent=`♪ SOM: ${sound?'LIGADO':'DESLIGADO'}`});
+// Adapt internal rendering to crisp pixel coordinates at every viewport.
+function resize(){const dpr=Math.min(window.devicePixelRatio||1,2),r=canvas.getBoundingClientRect();canvas.width=Math.round(r.width*dpr);canvas.height=Math.round(r.height*dpr);ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);ctx.imageSmoothingEnabled=false}
+new ResizeObserver(resize).observe(canvas);resize();
+// Initial frame & update loops.
+requestAnimationFrame(render);requestAnimationFrame(update);
+})();
+</script></body></html>
